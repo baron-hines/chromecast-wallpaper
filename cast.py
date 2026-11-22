@@ -8,6 +8,7 @@ import os
 import shutil
 import socket
 import subprocess
+import time
 from pathlib import Path
 
 CAST_PORT = 8009
@@ -34,6 +35,12 @@ def _run(args, timeout):
     except subprocess.TimeoutExpired:
         raise CastFailed(f"catt {' '.join(args)} timed out after {timeout}s")
     return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def _last_line(out):
+    """catt prints a full Python traceback on errors; the last line is the useful part."""
+    lines = [l for l in out.splitlines() if l.strip()]
+    return lines[-1].strip() if lines else "no output"
 
 
 def scan():
@@ -72,7 +79,14 @@ def cast_image(room, path):
     ip, how = resolve(room)
     code, out = _run(["-d", ip, "cast", str(path)], timeout=90)
     if code != 0:
-        raise CastFailed(f"catt cast to {room['cast_name']} ({ip}) failed: {out}")
+        # A Google TV that's asleep can take more than catt's fixed 10 s to start the
+        # media receiver ("start app CC1AD845 timed out"). The receiver does come up,
+        # so a second try a moment later goes through.
+        time.sleep(3)
+        code, out = _run(["-d", ip, "cast", str(path)], timeout=90)
+        how += ", second try"
+    if code != 0:
+        raise CastFailed(f"catt cast to {room['cast_name']} ({ip}) failed: {_last_line(out)}")
     return f"cast to {room['cast_name']} ({ip}, {how})"
 
 
@@ -80,7 +94,7 @@ def stop(room):
     ip, _ = resolve(room)
     code, out = _run(["-d", ip, "stop"], timeout=30)
     if code != 0:
-        raise CastFailed(f"catt stop on {room['cast_name']} failed: {out}")
+        raise CastFailed(f"catt stop on {room['cast_name']} failed: {_last_line(out)}")
     return f"stopped casting on {room['cast_name']} ({ip})"
 
 
@@ -94,8 +108,12 @@ def status(room):
         info = json.loads(out[out.index("{"):]) if "{" in out else {}
     except ValueError:
         info = {}
-    if not info:
+    # catt always returns the full set of keys; an idle TV has app_id null.
+    app = info.get("display_name") or info.get("app_id")
+    if not app:
         return f"reachable at {ip} ({how}), nothing cast"
-    app = info.get("display_name") or info.get("app_id") or "unknown app"
-    state = info.get("player_state") or info.get("status_text") or ""
+    if (info.get("content_type") or "").startswith("image/"):
+        return f"reachable at {ip} ({how}), showing a cast image ({info.get('content_id')})"
+    state = info.get("player_state") or ""
+    state = "" if state == "UNKNOWN" else state
     return f"reachable at {ip} ({how}), showing: {app} {state}".rstrip()
