@@ -90,8 +90,37 @@ def cast_image(room, path):
     return f"cast to {room['cast_name']} ({ip}, {how})"
 
 
-def stop(room):
+def info(ip):
+    """catt's `info -j` for the TV. It always has every key; an idle TV has app_id null."""
+    code, out = _run(["-d", ip, "info", "-j"], timeout=30)
+    try:
+        return json.loads(out[out.index("{"):]) if "{" in out else {}
+    except ValueError:
+        return {}
+
+
+def showing_wallpaper(i):
+    """True if the TV is still showing an image catt served (i.e. our wallpaper cast)."""
+    return ((i.get("content_type") or "").startswith("image/")
+            and "loaded_from_catt" in (i.get("content_id") or ""))
+
+
+def _app(i):
+    app = i.get("display_name") or i.get("app_id")
+    state = "" if i.get("player_state") in (None, "UNKNOWN") else i["player_state"]
+    return f"{app} {state}".rstrip() if app else None
+
+
+def stop(room, force=False):
+    """End our cast. Leaves the TV alone if it has moved on to something else
+    (the cast expired and Spotify came back, someone started Netflix, ...)."""
     ip, _ = resolve(room)
+    if not force:
+        i = info(ip)
+        if not showing_wallpaper(i):
+            other = _app(i)
+            return (f"{room['cast_name']} isn't showing a wallpaper cast"
+                    + (f" (it's on {other}; left alone, use --force to stop it anyway)" if other else ""))
     code, out = _run(["-d", ip, "stop"], timeout=30)
     if code != 0:
         raise CastFailed(f"catt stop on {room['cast_name']} failed: {_last_line(out)}")
@@ -103,17 +132,8 @@ def status(room):
         ip, how = resolve(room)
     except CastFailed as e:
         return f"unreachable: {e}"
-    code, out = _run(["-d", ip, "info", "-j"], timeout=30)
-    try:
-        info = json.loads(out[out.index("{"):]) if "{" in out else {}
-    except ValueError:
-        info = {}
-    # catt always returns the full set of keys; an idle TV has app_id null.
-    app = info.get("display_name") or info.get("app_id")
-    if not app:
-        return f"reachable at {ip} ({how}), nothing cast"
-    if (info.get("content_type") or "").startswith("image/"):
-        return f"reachable at {ip} ({how}), showing a cast image ({info.get('content_id')})"
-    state = info.get("player_state") or ""
-    state = "" if state == "UNKNOWN" else state
-    return f"reachable at {ip} ({how}), showing: {app} {state}".rstrip()
+    i = info(ip)
+    if showing_wallpaper(i):
+        return f"reachable at {ip} ({how}), showing the wallpaper cast"
+    other = _app(i)
+    return f"reachable at {ip} ({how}), " + (f"showing: {other}" if other else "nothing cast")

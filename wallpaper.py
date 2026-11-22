@@ -151,7 +151,7 @@ def cmd_stop(a, rooms):
     failed = False
     for key, room in pick(rooms, a.room):
         try:
-            msg = cast.stop(room)
+            msg = cast.stop(room, force=a.force)
             print(f"[STOP] {key}: {msg}")
             record(f"stop {key}: {msg}")
         except cast.CastFailed as e:
@@ -240,9 +240,11 @@ def main():
     only.add_argument("--cast-only", action="store_true", help="cast now, leave the album alone")
     only.add_argument("--album-only", action="store_true", help="update the album, don't take over the TV")
 
-    for name, helptext in (("cast", "re-cast the current wallpaper"), ("stop", "end the cast")):
-        c = sub.add_parser(name, help=helptext)
-        c.add_argument("--room", required=True)
+    c = sub.add_parser("cast", help="re-cast the current wallpaper")
+    c.add_argument("--room", required=True)
+    c = sub.add_parser("stop", help="end the wallpaper cast (leaves anything else playing alone)")
+    c.add_argument("--room", required=True)
+    c.add_argument("--force", action="store_true", help="stop whatever the TV is casting, even if it isn't the wallpaper")
     st = sub.add_parser("status", help="each TV and album")
     st.add_argument("--room", default="all")
     cl = sub.add_parser("clear", help="empty a room's album")
