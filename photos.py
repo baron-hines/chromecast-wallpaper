@@ -19,6 +19,7 @@ CONFIG_DIR = Path(os.environ.get("WALLPAPER_CONFIG_DIR", "~/.config/oscar-wallpa
 CLIENT_FILE = CONFIG_DIR / "client_secret.json"
 TOKEN_FILE = CONFIG_DIR / "token.json"
 STATE_FILE = CONFIG_DIR / "state.json"
+PENDING_FILE = CONFIG_DIR / "auth-pending.json"   # PKCE verifier between `auth` and `auth --finish`
 
 SCOPES = [
     "https://www.googleapis.com/auth/photoslibrary.appendonly",
@@ -76,7 +77,16 @@ def auth_start():
         "scope": " ".join(SCOPES), "access_type": "offline", "prompt": "consent",
         "code_challenge": challenge, "code_challenge_method": "S256",
     }
+    # Kept so `wallpaper auth --finish ADDRESS` can complete it from a separate run.
+    _write_private(PENDING_FILE, {"verifier": verifier, "started": time.time()})
     return f"{AUTH_URL}?{urllib.parse.urlencode(q)}", verifier
+
+
+def pending_verifier():
+    try:
+        return json.loads(PENDING_FILE.read_text())["verifier"]
+    except (OSError, ValueError, KeyError):
+        raise PhotosFailed("no sign-in in progress: run `wallpaper auth` first")
 
 
 def auth_finish(pasted, verifier):
@@ -92,6 +102,7 @@ def auth_finish(pasted, verifier):
         raise PhotosFailed("Google didn't return a refresh token; run `wallpaper auth` again")
     tok["expires_at"] = time.time() + tok.get("expires_in", 3600) - 60
     _write_private(TOKEN_FILE, tok)
+    PENDING_FILE.unlink(missing_ok=True)
     return granted_scopes(tok)
 
 

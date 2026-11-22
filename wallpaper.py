@@ -192,15 +192,22 @@ def cmd_clear(a, rooms):
 
 def cmd_auth(a, rooms):
     try:
-        url, verifier = photos.auth_start()
+        if a.finish:
+            # Second half, run separately: uses the verifier the first half saved.
+            pasted, verifier = a.finish, photos.pending_verifier()
+        else:
+            url, verifier = photos.auth_start()
+            print("1. Open this URL in a browser on any computer and sign in with the Google")
+            print("   account the TVs use for ambient mode:\n")
+            print(url + "\n")
+            print("2. After you allow access, the browser goes to a page on 127.0.0.1 that won't load.")
+            print("   Copy that page's full address from the address bar and paste it here,")
+            print("   or later run:  wallpaper auth --finish '<address>'\n")
+            if not sys.stdin.isatty():
+                return 0
+            pasted = input("address: ")
     except photos.PhotosFailed as e:
         sys.exit(str(e))
-    print("1. Open this URL in a browser on any computer and sign in with the Google")
-    print("   account the TVs use for ambient mode:\n")
-    print(url + "\n")
-    print("2. After you allow access, the browser goes to a page on 127.0.0.1 that won't load.")
-    print("   Copy that page's full address from the address bar and paste it here.\n")
-    pasted = input("address: ")
     try:
         scopes = photos.auth_finish(pasted, verifier)
     except photos.PhotosFailed as e:
@@ -250,7 +257,9 @@ def main():
     cl = sub.add_parser("clear", help="empty a room's album")
     cl.add_argument("--room", required=True)
     cl.add_argument("--apply", action="store_true")
-    sub.add_parser("auth", help="one-time Google Photos sign-in")
+    au = sub.add_parser("auth", help="one-time Google Photos sign-in")
+    au.add_argument("--finish", metavar="ADDRESS",
+                    help="finish a sign-in started earlier, with the 127.0.0.1 address the browser landed on")
     h = sub.add_parser("history", help="what was set, newest first")
     h.add_argument("-n", "--lines", type=int, default=30)
 
