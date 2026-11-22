@@ -77,6 +77,8 @@ A TV is found by its Cast name first (`catt scan`), then by the IP.
 
 oscar can only use albums it created. If you made a `Den Wallpaper` album by hand, rename or delete it first.
 
+Google Photos keeps one copy of byte-identical images. Setting the same wallpaper twice, or the same one in both rooms, reuses the existing photo with its original file name, so `wallpaper status` can show `den-….png` in the Living Room album. It's the same picture.
+
 Files (not in the repo): `~/.config/oscar-wallpaper/{client_secret,token,state}.json`, all mode 600, plus `auth-pending.json` while a sign-in is in progress.
 
 ## TV setup (once per TV)
