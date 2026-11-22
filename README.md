@@ -69,9 +69,11 @@ A TV is found by its Cast name first (`catt scan`), then by the IP.
 
 ## Google Photos setup (once)
 
-1. In [Google Cloud console](https://console.cloud.google.com/), create a project (e.g. `oscar-wallpaper`) and enable the **Photos Library API**.
-2. **OAuth consent screen**: External, add your Google account as a user, and **publish the app (In production)**. In *Testing*, Google expires the sign-in after 7 days and uploads stop.
-3. **Credentials → Create credentials → OAuth client ID → Desktop app.** Download the JSON and put it on oscar at `~/.config/oscar-wallpaper/client_secret.json` (`chmod 600`).
+Done on 2026-11-22: project `oscar-wallpaper`, In production, client on oscar. These steps are for redoing it.
+
+1. In [Google Cloud console](https://console.cloud.google.com/), create a project (e.g. `oscar-wallpaper`) and enable the **Photos Library API**. The console requires 2-Step Verification on the Google account.
+2. **Google Auth Platform** (the OAuth consent screen): External, add your Google account as a test user, and **publish the app (In production)**. In *Testing*, Google expires the sign-in after 7 days and uploads stop. To publish, Branding needs a homepage URL and a privacy-policy URL on an authorized domain; ours are on GitHub Pages: `https://baron-hines.github.io/oscar-wallpaper/` and `…/privacy.html` (repo `baron-hines/baron-hines.github.io`), with `baron-hines.github.io` as the authorized domain. Run `wallpaper auth` again after publishing; a sign-in done while in Testing keeps its 7-day limit.
+3. **Clients → Create client → Desktop app.** Download the JSON (the secret is only shown once) and put it on oscar at `~/.config/oscar-wallpaper/client_secret.json` (`chmod 600`).
 4. `wallpaper auth`: open the printed URL anywhere, sign in with the Google account the TVs use for ambient mode, click through "Google hasn't verified this app", allow access, then paste the address of the page it lands on (`http://127.0.0.1:8085/?...`, which won't load) back into the terminal. If that prompt is gone (closed terminal, pasting doesn't work), run `wallpaper auth --finish '<address>'` instead; it uses the sign-in the last `wallpaper auth` started. The address's code expires about 10 minutes after you allow access.
 5. `wallpaper set --room den --text "Hello" --apply --album-only` creates the `Den Wallpaper` album. Same for `living-room`.
 
