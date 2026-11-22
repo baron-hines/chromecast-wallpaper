@@ -3,7 +3,7 @@
 wallpaper: put a wallpaper on the house TVs from oscar.
 
 Two ways onto the screen:
-  cast   catt shows it on the TV right away (takes over the TV until stopped)
+  cast   catt shows it on the TV right away (takes over the TV until stopped or the TV drops it)
   album  Google Photos album for that room, shown by Google TV ambient mode
          when the TV is idle (slow to pick up changes)
 

@@ -13,8 +13,14 @@ flowchart LR
     lrAlbum -. "ambient mode (when idle)" .-> lr
 ```
 
-- **Cast** (catt): on screen right away. Takes over the TV until `wallpaper stop` or someone casts something else.
+- **Cast** (catt): on screen right away. Takes over the TV, but not for good: the streamer drops it after a while (see [How long a cast stays up](#how-long-a-cast-stays-up)), and anyone casting something else replaces it.
 - **Album** (Google Photos): the TV's screensaver shows it when idle. Can take a while to pick up a change.
+
+### How long a cast stays up
+
+Not reliably long. Tested 2026-11-22 with both TVs in standby (panel off): the cast image lasted somewhere between about 2 and 40 minutes, then the streamer went back to what it had before (Den went back to a paused Spotify session) or to nothing. It isn't a fixed timeout; it looks like the streamer's own sleep when the TV is off. Not yet measured on a TV that's on and being watched. Either way, the album is what keeps the wallpaper on screen afterwards.
+
+`wallpaper stop` only ends the cast if the TV is still showing the wallpaper, so it won't stop whatever replaced it. `--force` stops whatever is casting.
 
 ## Install
 
@@ -24,7 +30,9 @@ On oscar:
 cd ~/git/oscar/wallpaper && ./install.sh
 ```
 
-Installs Pillow, PyYAML, the DejaVu font and [catt](https://github.com/skorokithakis/catt) (with pipx), links `/usr/local/bin/wallpaper` to `wallpaper.py` here, adds catt aliases (`catt -d den ...`), and, if `ufw` is on, allows the LAN to reach catt's image server on ports 45000-47000.
+Installs Pillow, PyYAML, the DejaVu font and [catt](https://github.com/skorokithakis/catt) (with pipx), links `/usr/local/bin/wallpaper` to `wallpaper.py` here, adds catt aliases (`catt -d den ...`), and, if `ufw` is on, allows the LAN to reach catt's image server on ports 45000-47000. (ufw is off on oscar today; the TVs fetched the image without a rule. Re-run `install.sh` if you turn ufw on.)
+
+The first cast to a TV that's asleep can fail because the Google TV takes more than catt's fixed 10 seconds to start the media receiver. `wallpaper` retries once, which has been enough.
 
 ## Use
 
@@ -38,7 +46,7 @@ wallpaper set --room living-room --text "Dinner's ready" --apply --cast-only    
 wallpaper set --room den --image ~/pics/fall.jpg --apply --album-only              # no takeover
 
 wallpaper cast --room den        # re-cast the current wallpaper
-wallpaper stop --room den        # end the cast
+wallpaper stop --room den        # end the cast (only if it's still the wallpaper)
 wallpaper status                 # each TV and album
 wallpaper clear --room den --apply
 wallpaper history                # newest first
