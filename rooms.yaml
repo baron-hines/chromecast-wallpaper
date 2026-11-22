@@ -1,0 +1,12 @@
+# One entry per TV. The key is what you pass to --room.
+#   cast_name  the TV's Cast name (as shown by `catt scan`)
+#   ip         fallback if the name isn't found on the network (both are DHCP-reserved)
+#   album      Google Photos album that TV's ambient mode shows; oscar creates it
+den:
+  cast_name: Den TV
+  ip: 192.168.88.36
+  album: Den Wallpaper
+living-room:
+  cast_name: Living Room TV
+  ip: 192.168.88.105
+  album: Living Room Wallpaper

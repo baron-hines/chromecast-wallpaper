@@ -1,0 +1,101 @@
+"""Put an image on a TV right away with catt (https://github.com/skorokithakis/catt).
+
+catt serves a local image from a short-lived web server on oscar (a random port in
+45000-47000) and tells the TV to load it, then exits once the TV has fetched it.
+"""
+import json
+import os
+import shutil
+import socket
+import subprocess
+from pathlib import Path
+
+CAST_PORT = 8009
+_scan_cache = None
+
+
+class CastFailed(Exception):
+    pass
+
+
+def catt_bin():
+    found = os.environ.get("WALLPAPER_CATT") or shutil.which("catt")
+    if found:
+        return found
+    local = Path("~/.local/bin/catt").expanduser()
+    if local.exists():
+        return str(local)
+    raise CastFailed("catt is not installed (run wallpaper/install.sh, or: pipx install catt)")
+
+
+def _run(args, timeout):
+    try:
+        p = subprocess.run([catt_bin(), *args], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise CastFailed(f"catt {' '.join(args)} timed out after {timeout}s")
+    return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def scan():
+    """{cast name: ip} for every Cast device found on the network (cached per run)."""
+    global _scan_cache
+    if _scan_cache is None:
+        try:
+            code, out = _run(["scan", "-j"], timeout=30)
+            data = json.loads(out[out.index("{"):]) if code == 0 and "{" in out else {}
+        except (CastFailed, ValueError):
+            data = {}
+        _scan_cache = {name: info.get("host") for name, info in data.items()}
+    return _scan_cache
+
+
+def reachable(ip, timeout=3):
+    try:
+        with socket.create_connection((ip, CAST_PORT), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def resolve(room):
+    """Find the room's TV: by Cast name first, then the IP from rooms.yaml. Returns (ip, how)."""
+    found = scan().get(room["cast_name"])
+    if found and reachable(found):
+        return found, "found by name"
+    ip = room.get("ip")
+    if ip and reachable(ip):
+        return ip, "name not found on the network, used IP from rooms.yaml" if not found else "used IP from rooms.yaml"
+    raise CastFailed(f"{room['cast_name']} is not reachable (is the TV/streamer on and on the network?)")
+
+
+def cast_image(room, path):
+    ip, how = resolve(room)
+    code, out = _run(["-d", ip, "cast", str(path)], timeout=90)
+    if code != 0:
+        raise CastFailed(f"catt cast to {room['cast_name']} ({ip}) failed: {out}")
+    return f"cast to {room['cast_name']} ({ip}, {how})"
+
+
+def stop(room):
+    ip, _ = resolve(room)
+    code, out = _run(["-d", ip, "stop"], timeout=30)
+    if code != 0:
+        raise CastFailed(f"catt stop on {room['cast_name']} failed: {out}")
+    return f"stopped casting on {room['cast_name']} ({ip})"
+
+
+def status(room):
+    try:
+        ip, how = resolve(room)
+    except CastFailed as e:
+        return f"unreachable: {e}"
+    code, out = _run(["-d", ip, "info", "-j"], timeout=30)
+    try:
+        info = json.loads(out[out.index("{"):]) if "{" in out else {}
+    except ValueError:
+        info = {}
+    if not info:
+        return f"reachable at {ip} ({how}), nothing cast"
+    app = info.get("display_name") or info.get("app_id") or "unknown app"
+    state = info.get("player_state") or info.get("status_text") or ""
+    return f"reachable at {ip} ({how}), showing: {app} {state}".rstrip()
