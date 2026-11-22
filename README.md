@@ -79,13 +79,15 @@ Done on 2026-11-22: project `oscar-wallpaper`, In production, client on oscar. T
 
 oscar can only use albums it created. If you made a `Den Wallpaper` album by hand, rename or delete it first.
 
-Google Photos keeps one copy of byte-identical images. Setting the same wallpaper twice, or the same one in both rooms, reuses the existing photo with its original file name, so `wallpaper status` can show `den-….png` in the Living Room album. It's the same picture.
+Each album holds **two copies** of the current wallpaper (`<room>-<time>-1.png` and `-2.png`). Ambient mode ignores an album with a single photo and shows Google's stock images instead (tested 2026-11-22). The copies differ only in a PNG text chunk, so they look the same on screen but Google Photos keeps them as two photos.
+
+Google Photos keeps one copy of byte-identical images. Setting the same wallpaper twice, or the same one in both rooms, reuses the existing photos with their original file names, so `wallpaper status` can show `den-….png` in the Living Room album. It's the same picture.
 
 Files (not in the repo): `~/.config/oscar-wallpaper/{client_secret,token,state}.json`, all mode 600, plus `auth-pending.json` while a sign-in is in progress.
 
 ## TV setup (once per TV)
 
-On the TV: **Settings → System → Ambient mode** (or **Display & Sound → Screensaver**) → **Google Photos**, signed in as the same Google account, and select only that room's album. Set the slide speed to the slowest option.
+On the TV: **Settings → System → Ambient mode** (or **Display & Sound → Screensaver**) → **Google Photos**, signed in as the same Google account, and select only that room's album. Set the slide speed to the slowest option. Changing the album selection can reset photo curation, so check it afterwards.
 
 ## Files
 

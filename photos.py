@@ -1,4 +1,7 @@
-"""Google Photos: keep one image in each room's album, for Google TV ambient mode.
+"""Google Photos: keep only the current wallpaper in each room's album, for Google TV ambient mode.
+
+Ambient mode skips an album that holds a single photo and shows its stock images
+instead, so the album gets COPIES byte-different copies of the same image.
 
 The Library API can only manage albums and photos this app created, so oscar
 creates the albums itself. Old wallpapers are removed from the album but stay in
@@ -13,6 +16,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from pathlib import Path
 
 CONFIG_DIR = Path(os.environ.get("WALLPAPER_CONFIG_DIR", "~/.config/oscar-wallpaper")).expanduser()
@@ -30,6 +34,7 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 API = "https://photoslibrary.googleapis.com/v1"
 REDIRECT = "http://127.0.0.1:8085/"
+COPIES = 2   # ambient mode ignores a one-photo album (tested 2026-11-22)
 
 
 class PhotosFailed(Exception):
@@ -191,32 +196,47 @@ def album_items(aid):
             return items
 
 
+def _png_copy(png, n):
+    """png with a tEXt chunk after IHDR, so each copy has different bytes and
+    Google Photos doesn't merge them. The pixels are unchanged."""
+    data = b"oscar-wallpaper\x00copy " + str(n).encode()
+    chunk = len(data).to_bytes(4, "big") + b"tEXt" + data + zlib.crc32(b"tEXt" + data).to_bytes(4, "big")
+    ihdr_end = 8 + 4 + 4 + 13 + 4   # signature, IHDR length, type, data, CRC
+    return png[:ihdr_end] + chunk + png[ihdr_end:]
+
+
 def replace(room_key, title, png_path, description=""):
-    """Upload png_path into the room's album and remove everything else from it."""
+    """Upload COPIES copies of png_path into the room's album and remove everything else from it."""
     aid = album_id(room_key, title)
-    upload_token = _api("POST", "/uploads", raw=png_path.read_bytes(), headers={
-        "Content-Type": "application/octet-stream",
-        "X-Goog-Upload-Content-Type": "image/png",
-        "X-Goog-Upload-Protocol": "raw",
-    })
-    r = _api("POST", "/mediaItems:batchCreate", {
-        "albumId": aid,
-        "newMediaItems": [{"description": description[:1000],
-                           "simpleMediaItem": {"uploadToken": upload_token,
-                                               "fileName": f"{room_key}-{time.strftime('%Y%m%d-%H%M%S')}.png"}}],
-    })
-    result = r["newMediaItemResults"][0]
-    if "mediaItem" not in result:
-        raise PhotosFailed(f"upload rejected: {result.get('status')}")
-    new_id = result["mediaItem"]["id"]
-    old = [i["id"] for i in album_items(aid) if i["id"] != new_id]
+    png = png_path.read_bytes()
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    new_items = []
+    for n in range(1, COPIES + 1):
+        upload_token = _api("POST", "/uploads", raw=_png_copy(png, n), headers={
+            "Content-Type": "application/octet-stream",
+            "X-Goog-Upload-Content-Type": "image/png",
+            "X-Goog-Upload-Protocol": "raw",
+        })
+        new_items.append({"description": description[:1000],
+                          "simpleMediaItem": {"uploadToken": upload_token,
+                                              "fileName": f"{room_key}-{stamp}-{n}.png"}})
+    r = _api("POST", "/mediaItems:batchCreate", {"albumId": aid, "newMediaItems": new_items})
+    new_ids = []
+    for result in r["newMediaItemResults"]:
+        if "mediaItem" not in result:
+            raise PhotosFailed(f"upload rejected: {result.get('status')}")
+        new_ids.append(result["mediaItem"]["id"])
+    old = [i["id"] for i in album_items(aid) if i["id"] not in new_ids]
     for start in range(0, len(old), 50):
         _api("POST", f"/albums/{aid}:batchRemoveMediaItems", {"mediaItemIds": old[start:start + 50]})
     state = _state()
-    state.setdefault(room_key, {}).update({"album_id": aid, "media_item_id": new_id,
-                                           "updated": time.strftime("%Y-%m-%d %H:%M:%S")})
+    room = state.setdefault(room_key, {})
+    room.pop("media_item_id", None)   # pre-2026-11-22 state held a single ID
+    room.update({"album_id": aid, "media_item_ids": new_ids,
+                 "updated": time.strftime("%Y-%m-%d %H:%M:%S")})
     _save_state(state)
-    return f"album {title!r} now holds only the new wallpaper" + (f" (removed {len(old)} old)" if old else "")
+    return (f"album {title!r} now holds only the new wallpaper ({COPIES} copies)"
+            + (f", removed {len(old)} old" if old else ""))
 
 
 def clear(room_key, title):
@@ -227,7 +247,8 @@ def clear(room_key, title):
     for start in range(0, len(ids), 50):
         _api("POST", f"/albums/{aid}:batchRemoveMediaItems", {"mediaItemIds": ids[start:start + 50]})
     state = _state()
-    state.get(room_key, {}).pop("media_item_id", None)
+    for k in ("media_item_id", "media_item_ids"):
+        state.get(room_key, {}).pop(k, None)
     _save_state(state)
     return f"album {title!r} emptied ({len(ids)} removed)"
 
