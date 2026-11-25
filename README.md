@@ -14,7 +14,7 @@ flowchart LR
 ```
 
 - **Cast** (catt): on screen right away. Takes over the TV, but not for good: the streamer drops it after a while (see [How long a cast stays up](#how-long-a-cast-stays-up)), and anyone casting something else replaces it.
-- **Album** (Google Photos): the TV's screensaver shows it when idle. Can take a while to pick up a change.
+- **Album** (Google Photos): the TV's screensaver shows it when idle. The TV can take hours to pick up a change on its own; un-selecting and re-selecting the album in its ambient settings picks it up right away.
 
 ### How long a cast stays up
 
@@ -81,15 +81,36 @@ Done on 2026-11-22: project `oscar-wallpaper`, In production, client on oscar. T
 
 oscar can only use albums it created. If you made a `Den Wallpaper` album by hand, rename or delete it first.
 
-Each album holds **two copies** of the current wallpaper (`<room>-<time>-1.png` and `-2.png`). Ambient mode ignores an album with a single photo and shows Google's stock images instead (tested 2026-11-22). The copies differ only in a PNG text chunk, so they look the same on screen but Google Photos keeps them as two photos.
+### What ambient mode needs
+
+Tested on the den TV, 2026-11-22 to 2026-11-25:
+
+- **Curate photos off** in the TV's ambient settings. With it on, Google filters out images like ours and shows its stock photos.
+- **At least 4 distinct photos** in the album. With 1, 2 or 3, the TV mixes in or falls back to stock photos. Near-identical images count as one: 5 copies of one picture with invisible differences failed, while the same text on 4 different background colors worked.
+
+`wallpaper set` puts **two copies** of one image in the album (`<room>-<time>-1.png` and `-2.png`, differing only in a PNG text chunk), so on its own it isn't enough for ambient mode. Fill the album with at least four different images instead.
 
 Google Photos keeps one copy of byte-identical images. Setting the same wallpaper twice, or the same one in both rooms, reuses the existing photos with their original file names, so `wallpaper status` can show `den-….png` in the Living Room album. It's the same picture.
+
+The Photos Library API can't delete photos, only take them out of an album. Anything oscar removes from an album stays in the Google Photos library until someone trashes it at photos.google.com.
 
 Files (not in the repo): `~/.config/oscar-wallpaper/{client_secret,token,state}.json`, all mode 600, plus `auth-pending.json` while a sign-in is in progress.
 
 ## TV setup (once per TV)
 
-On the TV: **Settings → System → Ambient mode** (or **Display & Sound → Screensaver**) → **Google Photos**, signed in as the same Google account, and select only that room's album. Set the slide speed to the slowest option. Changing the album selection can reset photo curation, so check it afterwards.
+On the TV: **Settings → System → Ambient mode** (or **Display & Sound → Screensaver**) → **Google Photos**, signed in as the same Google account, and select only that room's album. Turn **Curate photos** off and set the slide speed to the slowest option. Changing the album selection can turn curation back on, so check it afterwards.
+
+## Lining up the widget boxes
+
+The box positions in `widget_boxes()` were fitted to photos of the den TV. To check or refit them (for the living-room TV, or after a Google TV update moves the overlays), use [grid_test.py](grid_test.py):
+
+```
+python3 ~/git/oscar/wallpaper/grid_test.py --room den --label "GRID 1" --apply
+```
+
+It replaces the room's album with four grid images (lines every 1% of the frame, thicker and numbered every 5%) carrying that room's boxes and the label, so a photo shows which round it is. Re-select the album on the TV, photograph the screen **straight on** (from an angle, the bezel hides the far edge and the perspective throws off the reading), and read where each overlay sits against the lines. Without `--apply` it only writes the images to `~/.local/share/oscar-wallpaper/grid/`. Set the real wallpaper again when done.
+
+The overlays drift a little over time, likely to avoid burn-in: the album name's left edge was seen anywhere from 0.023 to 0.036 of the frame width. Size the boxes for that range rather than one photo.
 
 ## Files
 
