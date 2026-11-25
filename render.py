@@ -12,6 +12,14 @@ FONT_CANDIDATES = (
 )
 POSITIONS = ("center", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right")
 BACKDROPS = ("shadow", "band", "none")
+# Where Google TV ambient mode draws its own overlays, as (left, top, right, bottom)
+# fractions of the frame, measured from a photo of the den TV and padded for longer
+# TV names. A dark box goes behind each so the overlay stays readable on bright images.
+WIDGET_BOXES = (
+    (0.84, 0.02, 0.99, 0.15),    # top right: Cast name and Wi-Fi network
+    (0.78, 0.895, 0.99, 0.99),   # bottom right: weather and clock
+)
+WIDGET_BOX_ALPHA = 120           # 0 (clear) to 255 (solid black)
 
 
 @dataclass
@@ -24,9 +32,12 @@ class Spec:
     position: str = "center"
     backdrop: str = "shadow"
     font: Path | None = None
+    widget_boxes: bool = True
 
     def describe(self):
         bg = f"image {self.image}" if self.image else f"color {self.color}"
+        if not self.widget_boxes:
+            bg += ", no widget boxes"
         if not self.text:
             return f"{bg}, no text"
         return (f"{bg}, text {self.text!r} ({self.position}, {self.text_color}, "
@@ -66,6 +77,16 @@ def _background(spec):
     return Image.new("RGB", (WIDTH, HEIGHT), ImageColor.getrgb(spec.color))
 
 
+def _widget_boxes(img):
+    """Darken the corners where ambient mode draws its clock and Cast info."""
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    for left, top, right, bottom in WIDGET_BOXES:
+        draw.rounded_rectangle((int(left * WIDTH), int(top * HEIGHT), int(right * WIDTH), int(bottom * HEIGHT)),
+                               radius=int(HEIGHT * 0.02), fill=(0, 0, 0, WIDGET_BOX_ALPHA))
+    return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+
+
 def render(spec):
     """Return a WIDTH x HEIGHT RGB image."""
     if spec.position not in POSITIONS:
@@ -73,6 +94,8 @@ def render(spec):
     if spec.backdrop not in BACKDROPS:
         raise ValueError(f"backdrop must be one of {', '.join(BACKDROPS)}")
     img = _background(spec)
+    if spec.widget_boxes:
+        img = _widget_boxes(img)
     if not spec.text:
         return img
 

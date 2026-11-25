@@ -93,7 +93,8 @@ def cmd_set(a, rooms):
     spec = render.Spec(
         image=Path(a.image).expanduser() if a.image else None, color=a.color, text=a.text,
         text_color=a.text_color, text_size=a.text_size, position=a.position,
-        backdrop=a.backdrop, font=Path(a.font).expanduser() if a.font else None)
+        backdrop=a.backdrop, font=Path(a.font).expanduser() if a.font else None,
+        widget_boxes=not a.no_widget_boxes)
     do_cast, do_album = not a.album_only, not a.cast_only
     img = render.render(spec)
     failed = False
@@ -242,6 +243,8 @@ def main():
     s.add_argument("--position", default="center", choices=render.POSITIONS)
     s.add_argument("--backdrop", default="shadow", choices=render.BACKDROPS, help="what goes behind the text")
     s.add_argument("--font", help="path to a .ttf font")
+    s.add_argument("--no-widget-boxes", action="store_true",
+                   help="leave out the dark boxes behind ambient mode's clock and Cast info")
     s.add_argument("--apply", action="store_true", help="actually cast / upload")
     only = s.add_mutually_exclusive_group()
     only.add_argument("--cast-only", action="store_true", help="cast now, leave the album alone")
