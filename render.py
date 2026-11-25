@@ -12,14 +12,26 @@ FONT_CANDIDATES = (
 )
 POSITIONS = ("center", "top", "bottom", "top-left", "top-right", "bottom-left", "bottom-right")
 BACKDROPS = ("shadow", "band", "none")
-# Where Google TV ambient mode draws its own overlays, as (left, top, right, bottom)
-# fractions of the frame, measured from a photo of the den TV and padded for longer
-# TV names. A dark box goes behind each so the overlay stays readable on bright images.
-WIDGET_BOXES = (
-    (0.84, 0.02, 0.99, 0.15),    # top right: Cast name and Wi-Fi network
-    (0.78, 0.895, 0.99, 0.99),   # bottom right: weather and clock
-)
+# Google TV ambient mode draws its own overlays in three corners. A dark box goes behind
+# each so it stays readable on a bright image. Positions are fractions of the frame, fitted
+# to photos of the den TV; the boxes around the TV name and album name are sized from the
+# number of characters.
+OVERLAY_CHAR_W = 0.0068          # average width of one character of the TV name
+ALBUM_CHAR_W = 0.0065            # same for the smaller album name, which starts near x 0.028
+# Ambient mode shifts its overlays a little over time (seen 0.023 to 0.036 for the album
+# name), so the boxes are sized for the whole range rather than one photo.
+WIDGET_BOX_PAD = 0.015
 WIDGET_BOX_ALPHA = 120           # 0 (clear) to 255 (solid black)
+
+
+def widget_boxes(cast_name="Living Room TV", album="Living Room Wallpaper"):
+    """(left, top, right, bottom) of each box, sized for one TV's labels."""
+    w, pad = OVERLAY_CHAR_W, WIDGET_BOX_PAD
+    return (
+        (0.953 - len(cast_name) * w - pad, 0.009, 0.993, 0.13),   # top right: Cast name, Wi-Fi network
+        (0.805, 0.895, 0.99, 0.99),                               # bottom right: weather, clock
+        (0.0105, 0.929, 0.046 + len(album) * ALBUM_CHAR_W, 0.986),   # bottom left: album name
+    )
 
 
 @dataclass
@@ -77,25 +89,27 @@ def _background(spec):
     return Image.new("RGB", (WIDTH, HEIGHT), ImageColor.getrgb(spec.color))
 
 
-def _widget_boxes(img):
-    """Darken the corners where ambient mode draws its clock and Cast info."""
+def _widget_boxes(img, boxes):
+    """Darken the corners where ambient mode draws its overlays."""
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
-    for left, top, right, bottom in WIDGET_BOXES:
+    for left, top, right, bottom in boxes:
         draw.rounded_rectangle((int(left * WIDTH), int(top * HEIGHT), int(right * WIDTH), int(bottom * HEIGHT)),
                                radius=int(HEIGHT * 0.02), fill=(0, 0, 0, WIDGET_BOX_ALPHA))
     return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
 
 
-def render(spec):
-    """Return a WIDTH x HEIGHT RGB image."""
+def render(spec, room=None):
+    """Return a WIDTH x HEIGHT RGB image. room (a rooms.yaml entry) sizes the widget boxes
+    for that TV's name and album; without it they fit the longest names."""
     if spec.position not in POSITIONS:
         raise ValueError(f"position must be one of {', '.join(POSITIONS)}")
     if spec.backdrop not in BACKDROPS:
         raise ValueError(f"backdrop must be one of {', '.join(BACKDROPS)}")
     img = _background(spec)
     if spec.widget_boxes:
-        img = _widget_boxes(img)
+        labels = {k: room[k] for k in ("cast_name", "album") if room and k in room}
+        img = _widget_boxes(img, widget_boxes(**labels))
     if not spec.text:
         return img
 

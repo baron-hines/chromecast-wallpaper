@@ -96,10 +96,10 @@ def cmd_set(a, rooms):
         backdrop=a.backdrop, font=Path(a.font).expanduser() if a.font else None,
         widget_boxes=not a.no_widget_boxes)
     do_cast, do_album = not a.album_only, not a.cast_only
-    img = render.render(spec)
     failed = False
     print(f"wallpaper: {spec.describe()}")
     for key, room in pick(rooms, a.room):
+        img = render.render(spec, room)
         if not a.apply:
             preview = OUT_DIR / f"preview-{key}.png"
             render.save(img, preview)

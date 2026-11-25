@@ -54,7 +54,7 @@ wallpaper history                # newest first
 
 Text options: `--text "line one\nline two"`, `--text-color`, `--text-size` (line height as a fraction of the image height, default 0.08; shrinks automatically to fit), `--position` (`center`, `top`, `bottom`, `top-left`, `top-right`, `bottom-left`, `bottom-right`), `--backdrop` (`shadow`, `band`, `none`), `--font path.ttf`. Text stays inside a 7% margin in case a TV crops the edges.
 
-Every wallpaper gets two semi-transparent dark boxes in the right-hand corners, behind the overlays ambient mode draws there: the Cast name and Wi-Fi network at the top, the weather and clock at the bottom. They keep those overlays readable on a bright image. `--no-widget-boxes` leaves them out; their size and darkness are `WIDGET_BOXES` and `WIDGET_BOX_ALPHA` in `render.py`.
+Every wallpaper gets three semi-transparent dark boxes behind the overlays ambient mode draws: the Cast name and Wi-Fi network (top right), the weather and clock (bottom right) and the album name (bottom left). They keep those overlays readable on a bright image. The top-right and bottom-left boxes are sized from the room's `cast_name` and `album`, so each room's image is rendered separately. `--no-widget-boxes` leaves them out; positions and darkness are `widget_boxes()` and `WIDGET_BOX_ALPHA` in `render.py`.
 
 `set` exits non-zero if the cast or the album update failed, and says which.
 
