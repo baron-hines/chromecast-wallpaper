@@ -1,6 +1,6 @@
 # wallpaper
 
-Puts a wallpaper (a background image or color, optionally with text) on the house TVs from oscar. Plan: [docs/wallpaper-plan.md](../docs/wallpaper-plan.md).
+Puts a wallpaper (a background image or color, optionally with text) on the house TVs from oscar. Plan: [plans/completed/wallpaper-plan.md](../plans/completed/wallpaper-plan.md).
 
 ```mermaid
 flowchart LR
