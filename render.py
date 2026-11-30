@@ -1,11 +1,12 @@
 """Render a wallpaper image: a background (photo or solid color) plus optional text."""
+
 from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 WIDTH, HEIGHT = 3840, 2160
-SAFE_MARGIN = 0.07          # fraction of each edge kept clear of text, in case the TV crops
+SAFE_MARGIN = 0.07  # fraction of each edge kept clear of text, in case the TV crops
 FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -16,21 +17,21 @@ BACKDROPS = ("shadow", "band", "none")
 # each so it stays readable on a bright image. Positions are fractions of the frame, fitted
 # to photos of the den TV; the boxes around the TV name and album name are sized from the
 # number of characters.
-OVERLAY_CHAR_W = 0.0068          # average width of one character of the TV name
-ALBUM_CHAR_W = 0.0065            # same for the smaller album name, which starts near x 0.028
+OVERLAY_CHAR_W = 0.0068  # average width of one character of the TV name
+ALBUM_CHAR_W = 0.0065  # same for the smaller album name, which starts near x 0.028
 # Ambient mode shifts its overlays a little over time (seen 0.023 to 0.036 for the album
 # name), so the boxes are sized for the whole range rather than one photo.
 WIDGET_BOX_PAD = 0.015
-WIDGET_BOX_ALPHA = 120           # 0 (clear) to 255 (solid black)
+WIDGET_BOX_ALPHA = 120  # 0 (clear) to 255 (solid black)
 
 
 def widget_boxes(cast_name="Living Room TV", album="Living Room Wallpaper"):
     """(left, top, right, bottom) of each box, sized for one TV's labels."""
     w, pad = OVERLAY_CHAR_W, WIDGET_BOX_PAD
     return (
-        (0.953 - len(cast_name) * w - pad, 0.009, 0.993, 0.13),   # top right: Cast name, Wi-Fi network
-        (0.805, 0.895, 0.99, 0.99),                               # bottom right: weather, clock
-        (0.0105, 0.929, 0.046 + len(album) * ALBUM_CHAR_W, 0.986),   # bottom left: album name
+        (0.953 - len(cast_name) * w - pad, 0.009, 0.993, 0.13),  # top right: Cast name, Wi-Fi network
+        (0.805, 0.895, 0.99, 0.99),  # bottom right: weather, clock
+        (0.0105, 0.929, 0.046 + len(album) * ALBUM_CHAR_W, 0.986),  # bottom left: album name
     )
 
 
@@ -40,7 +41,7 @@ class Spec:
     color: str = "#101820"
     text: str | None = None
     text_color: str = "#ffffff"
-    text_size: float = 0.08          # fraction of image height per line
+    text_size: float = 0.08  # fraction of image height per line
     position: str = "center"
     backdrop: str = "shadow"
     font: Path | None = None
@@ -52,8 +53,10 @@ class Spec:
             bg += ", no widget boxes"
         if not self.text:
             return f"{bg}, no text"
-        return (f"{bg}, text {self.text!r} ({self.position}, {self.text_color}, "
-                f"size {self.text_size:g}, backdrop {self.backdrop})")
+        return (
+            f"{bg}, text {self.text!r} ({self.position}, {self.text_color}, "
+            f"size {self.text_size:g}, backdrop {self.backdrop})"
+        )
 
 
 def _font(spec, px):
@@ -94,8 +97,11 @@ def _widget_boxes(img, boxes):
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
     for left, top, right, bottom in boxes:
-        draw.rounded_rectangle((int(left * WIDTH), int(top * HEIGHT), int(right * WIDTH), int(bottom * HEIGHT)),
-                               radius=int(HEIGHT * 0.02), fill=(0, 0, 0, WIDGET_BOX_ALPHA))
+        draw.rounded_rectangle(
+            (int(left * WIDTH), int(top * HEIGHT), int(right * WIDTH), int(bottom * HEIGHT)),
+            radius=int(HEIGHT * 0.02),
+            fill=(0, 0, 0, WIDGET_BOX_ALPHA),
+        )
     return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
 
 
@@ -139,7 +145,8 @@ def render(spec, room=None):
         pad = int(px * 0.6)
         band = Image.new("RGBA", img.size, (0, 0, 0, 0))
         ImageDraw.Draw(band).rounded_rectangle(
-            (x0 - pad, y0 - pad, x0 + block_w + pad, y0 + block_h + pad), radius=pad, fill=(0, 0, 0, 140))
+            (x0 - pad, y0 - pad, x0 + block_w + pad, y0 + block_h + pad), radius=pad, fill=(0, 0, 0, 140)
+        )
         img = Image.alpha_composite(img.convert("RGBA"), band).convert("RGB")
         draw = ImageDraw.Draw(img)
     elif spec.backdrop == "shadow":

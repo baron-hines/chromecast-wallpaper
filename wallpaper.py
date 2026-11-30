@@ -23,8 +23,8 @@ or uploaded; `set` only renders a preview you can look at.
 
 Rooms come from rooms.yaml next to this script (or $WALLPAPER_ROOMS).
 """
+
 import argparse
-import fcntl
 import os
 import sys
 from datetime import datetime
@@ -38,6 +38,11 @@ import yaml  # noqa: E402
 import cast  # noqa: E402
 import photos  # noqa: E402
 import render  # noqa: E402
+
+try:
+    import fcntl
+except ImportError:  # Windows: there's no flock, so history writes aren't locked there
+    fcntl = None
 
 ROOMS_FILE = Path(os.environ.get("WALLPAPER_ROOMS", HERE / "rooms.yaml"))
 OUT_DIR = Path(os.environ.get("WALLPAPER_OUT", "~/.local/share/oscar-wallpaper/out")).expanduser()
@@ -77,24 +82,32 @@ def record(line):
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with open(HISTORY, "a+") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+        if fcntl is not None:
+            fcntl.flock(f, fcntl.LOCK_EX)
         f.seek(0)
         old = f.read().splitlines()
         f.seek(0)
         f.truncate()
-        f.write("\n".join([f"{stamp}  {line}"] + old[:HISTORY_MAX - 1]) + "\n")
+        f.write("\n".join([f"{stamp}  {line}"] + old[: HISTORY_MAX - 1]) + "\n")
 
 
 # --- commands ----------------------------------------------------------------------
+
 
 def cmd_set(a, rooms):
     if a.image and not Path(a.image).expanduser().is_file():
         sys.exit(f"no such image: {a.image}")
     spec = render.Spec(
-        image=Path(a.image).expanduser() if a.image else None, color=a.color, text=a.text,
-        text_color=a.text_color, text_size=a.text_size, position=a.position,
-        backdrop=a.backdrop, font=Path(a.font).expanduser() if a.font else None,
-        widget_boxes=not a.no_widget_boxes)
+        image=Path(a.image).expanduser() if a.image else None,
+        color=a.color,
+        text=a.text,
+        text_color=a.text_color,
+        text_size=a.text_size,
+        position=a.position,
+        backdrop=a.backdrop,
+        font=Path(a.font).expanduser() if a.font else None,
+        widget_boxes=not a.no_widget_boxes,
+    )
     do_cast, do_album = not a.album_only, not a.cast_only
     failed = False
     print(f"wallpaper: {spec.describe()}")
@@ -103,8 +116,11 @@ def cmd_set(a, rooms):
         if not a.apply:
             preview = OUT_DIR / f"preview-{key}.png"
             render.save(img, preview)
-            would = " and ".join(w for w, on in (("cast to " + room["cast_name"], do_cast),
-                                                  (f"put in album {room['album']!r}", do_album)) if on)
+            would = " and ".join(
+                w
+                for w, on in (("cast to " + room["cast_name"], do_cast), (f"put in album {room['album']!r}", do_album))
+                if on
+            )
             print(f"[DRY RUN] {key}: rendered {preview}; with --apply would {would}")
             continue
         png, jpg = paths(key)
@@ -221,15 +237,16 @@ def cmd_auth(a, rooms):
 def cmd_history(a, rooms):
     if HISTORY.exists():
         lines = HISTORY.read_text().splitlines()
-        print("\n".join(lines[:a.lines]))
+        print("\n".join(lines[: a.lines]))
     else:
         print("no history yet")
     return 0
 
 
 def main():
-    p = argparse.ArgumentParser(prog="wallpaper", description=__doc__,
-                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(
+        prog="wallpaper", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("set", help="render a wallpaper and (with --apply) cast it and/or put it in the album")
@@ -239,12 +256,17 @@ def main():
     bg.add_argument("--color", default="#101820", help="solid background color (default %(default)s)")
     s.add_argument("--text", help="text to put on it; \\n for a new line")
     s.add_argument("--text-color", default="#ffffff")
-    s.add_argument("--text-size", type=float, default=0.08, help="line height as a fraction of image height (default %(default)s)")
+    s.add_argument(
+        "--text-size", type=float, default=0.08, help="line height as a fraction of image height (default %(default)s)"
+    )
     s.add_argument("--position", default="center", choices=render.POSITIONS)
     s.add_argument("--backdrop", default="shadow", choices=render.BACKDROPS, help="what goes behind the text")
     s.add_argument("--font", help="path to a .ttf font")
-    s.add_argument("--no-widget-boxes", action="store_true",
-                   help="leave out the dark boxes behind ambient mode's clock and Cast info")
+    s.add_argument(
+        "--no-widget-boxes",
+        action="store_true",
+        help="leave out the dark boxes behind ambient mode's clock and Cast info",
+    )
     s.add_argument("--apply", action="store_true", help="actually cast / upload")
     only = s.add_mutually_exclusive_group()
     only.add_argument("--cast-only", action="store_true", help="cast now, leave the album alone")
@@ -254,15 +276,20 @@ def main():
     c.add_argument("--room", required=True)
     c = sub.add_parser("stop", help="end the wallpaper cast (leaves anything else playing alone)")
     c.add_argument("--room", required=True)
-    c.add_argument("--force", action="store_true", help="stop whatever the TV is casting, even if it isn't the wallpaper")
+    c.add_argument(
+        "--force", action="store_true", help="stop whatever the TV is casting, even if it isn't the wallpaper"
+    )
     st = sub.add_parser("status", help="each TV and album")
     st.add_argument("--room", default="all")
     cl = sub.add_parser("clear", help="empty a room's album")
     cl.add_argument("--room", required=True)
     cl.add_argument("--apply", action="store_true")
     au = sub.add_parser("auth", help="one-time Google Photos sign-in")
-    au.add_argument("--finish", metavar="ADDRESS",
-                    help="finish a sign-in started earlier, with the 127.0.0.1 address the browser landed on")
+    au.add_argument(
+        "--finish",
+        metavar="ADDRESS",
+        help="finish a sign-in started earlier, with the 127.0.0.1 address the browser landed on",
+    )
     h = sub.add_parser("history", help="what was set, newest first")
     h.add_argument("-n", "--lines", type=int, default=30)
 

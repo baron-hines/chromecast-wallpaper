@@ -3,6 +3,7 @@
 catt serves a local image from a short-lived web server on oscar (a random port in
 45000-47000) and tells the TV to load it, then exits once the TV has fetched it.
 """
+
 import json
 import os
 import shutil
@@ -39,7 +40,7 @@ def _run(args, timeout):
 
 def _last_line(out):
     """catt prints a full Python traceback on errors; the last line is the useful part."""
-    lines = [l for l in out.splitlines() if l.strip()]
+    lines = [line for line in out.splitlines() if line.strip()]
     return lines[-1].strip() if lines else "no output"
 
 
@@ -49,7 +50,7 @@ def scan():
     if _scan_cache is None:
         try:
             code, out = _run(["scan", "-j"], timeout=30)
-            data = json.loads(out[out.index("{"):]) if code == 0 and "{" in out else {}
+            data = json.loads(out[out.index("{") :]) if code == 0 and "{" in out else {}
         except (CastFailed, ValueError):
             data = {}
         _scan_cache = {name: info.get("host") for name, info in data.items()}
@@ -94,15 +95,14 @@ def info(ip):
     """catt's `info -j` for the TV. It always has every key; an idle TV has app_id null."""
     code, out = _run(["-d", ip, "info", "-j"], timeout=30)
     try:
-        return json.loads(out[out.index("{"):]) if "{" in out else {}
+        return json.loads(out[out.index("{") :]) if "{" in out else {}
     except ValueError:
         return {}
 
 
 def showing_wallpaper(i):
     """True if the TV is still showing an image catt served (i.e. our wallpaper cast)."""
-    return ((i.get("content_type") or "").startswith("image/")
-            and "loaded_from_catt" in (i.get("content_id") or ""))
+    return (i.get("content_type") or "").startswith("image/") and "loaded_from_catt" in (i.get("content_id") or "")
 
 
 def _app(i):
@@ -119,8 +119,9 @@ def stop(room, force=False):
         i = info(ip)
         if not showing_wallpaper(i):
             other = _app(i)
-            return (f"{room['cast_name']} isn't showing a wallpaper cast"
-                    + (f" (it's on {other}; left alone, use --force to stop it anyway)" if other else ""))
+            return f"{room['cast_name']} isn't showing a wallpaper cast" + (
+                f" (it's on {other}; left alone, use --force to stop it anyway)" if other else ""
+            )
     code, out = _run(["-d", ip, "stop"], timeout=30)
     if code != 0:
         raise CastFailed(f"catt stop on {room['cast_name']} failed: {_last_line(out)}")

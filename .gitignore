@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+.pytest_cache/
+
+# Rendered wallpapers and the history log land in the home folder, not here,
+# but keep any that get copied into the checkout out of git.
+*.png
+*.jpg
+!tests/**/*.png
